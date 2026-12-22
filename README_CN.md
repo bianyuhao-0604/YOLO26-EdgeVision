@@ -227,7 +227,7 @@ YOLO26-EdgeVision/
 Windows PowerShell：
 
 ```powershell
-py -3.11 -m venv .venv
+python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements/windows.txt
 ```

@@ -36,3 +36,14 @@
 - Markdown 本地链接：通过。
 - Git 忽略规则：通过；待提交范围无超过 100 MiB 文件。
 - 全量 COCO 训练/评估、标签可视化 GUI、Jetson、TensorRT、摄像头、FastAPI、PyQt6 和正式性能测试：本次 NOT TESTED。
+
+## 2026-12-22 — GitHub 干净克隆复现验证
+
+- 从公开 GitHub 仓库克隆到独立临时目录，提交哈希为 `bec36c736194f8e9b665334131c6613fe08a9dfe`，与原仓库远程 `main` 一致。
+- 检查 34 个 Git 跟踪文件：没有 `datasets/`、`runs/`、`weights/` 或 `deployment/models/` 内容，没有超过 100 MiB 的文件。
+- 中英文 README、技术文档、源码和主要图片的 GitHub Raw 链接均返回 HTTP 200，本地 Markdown 相对链接全部有效。
+- 使用 Python 3.11.6 创建独立 `.venv` 并按 `requirements/windows.txt` 安装，关键版本与项目记录一致，`pip check` 通过。
+- 干净克隆运行 6 项测试：5 项通过，1 项 ONNX 集成测试因公开仓库不包含模型而按预期跳过；结果为 `OK (skipped=1)`。
+- 推理、数据检查和标注可视化模块导入通过，数据检查 CLI `--help` 正常。
+- 发现本机没有 Python Launcher，原 `py -3.11 -m venv .venv` 命令不可用；已验证 `python` 为 3.11.6，并将中英文 README 安装命令修正为 `python -m venv .venv`。
+- 验证临时目录及隔离环境在测试完成后清理，不进入 Git。
