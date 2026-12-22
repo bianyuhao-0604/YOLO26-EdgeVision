@@ -1,0 +1,10 @@
+# Target: Jetson AGX Orin, JetPack 6.2.1, Python 3.10.12.
+# Package versions must be checked and pinned on the Jetson before deployment.
+# NOT TESTED on Jetson during repository reorganization.
+#
+# CUDA 12.6 and TensorRT 10.3.0 are JetPack system components.
+# Do not replace them with generic Windows/Linux pip wheels.
+# OpenCV is expected from the Jetson system installation (python3-opencv).
+
+numpy
+onnxruntime

@@ -1,0 +1,12 @@
+# Verified with Python 3.11.6 on Windows 11.
+# PyTorch is built for CUDA 12.6; use the PyTorch index below.
+--extra-index-url https://download.pytorch.org/whl/cu126
+
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+ultralytics==8.4.231
+onnx==1.23.2
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+numpy==2.4.6
+PyYAML==6.0.5
