@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "backend": "tensorrt",
+  "model": {
+    "path": "deployment/engines/baseline_fp32_verification.engine",
+    "sha256": "a26dc4174b0ad0cebf9f2ba58ed6c64dd619493706af39ee4c9afbc8850f1d73"
+  },
+  "image": "assets/demo/bus.jpg",
+  "configuration": {
+    "confidence": 0.25,
+    "warmup": 50,
+    "iterations": 500,
+    "measurement": "repeated-single-image"
+  },
+  "environment": {
+    "python": "3.10.12",
+    "platform": "Linux-5.15.148-tegra-aarch64-with-glibc2.35",
+    "tensorrt": "10.3.0"
+  },
+  "results": {
+    "total_ms": {
+      "count": 500,
+      "mean_ms": 35.80754317389801,
+      "p50_ms": 36.551505967509,
+      "p95_ms": 38.081071991473436,
+      "min_ms": 31.283772026654333,
+      "max_ms": 45.4301800346002,
+      "fps": 27.92707656997122
+    },
+    "component_mean_ms": {
+      "preprocess_ms": 12.821867287741043,
+      "inference_ms": 22.20014152233489,
+      "postprocess_ms": 0.7855343638220802
+    }
+  }
+}

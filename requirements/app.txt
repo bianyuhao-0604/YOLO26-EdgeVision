@@ -1,0 +1,9 @@
+# Optional FastAPI backend and PyQt6 desktop client.
+# Verified in an isolated Python 3.11.6 environment with REST/WebSocket
+# tests and an offscreen Qt test. Hardware streaming remains NOT TESTED.
+fastapi==0.168.4
+uvicorn==0.58.0
+websocket-client==1.9.2
+websockets
+httpx2==2.18.1
+PyQt6==6.12.2

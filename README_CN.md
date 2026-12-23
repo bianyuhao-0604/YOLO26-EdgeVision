@@ -25,12 +25,15 @@ YOLO26-EdgeVision 记录了从官方 YOLO26n 检测模型、COCO 2017 微调模�
 | COCO 子集训练实验 | 已完成 |
 | 基线与微调 ONNX 导出 | 已完成 |
 | ONNX Runtime 单图推理 | 已完成并测试 |
-| 受控 PT/ONNX 精度对比 | 进行中；已有产物，摘要不足 |
-| TensorRT FP32/FP16 | Planned / NOT TESTED |
-| Jetson 摄像头部署 | Planned / NOT TESTED |
-| FastAPI 后端 | Planned |
-| PyQt6 GUI | Planned |
-| 正式 FPS/延迟基准 | Planned / NOT TESTED |
+| 统一 PT/ONNX 评估 | 已完成 baseline/fine-tuned PT 与 ONNX 的 COCO val2017 评估 |
+| 安全训练与 ONNX 导出封装 | 已实现；训练 dry-run 和真实安全导出已验证 |
+| TensorRT FP32 | 已在 Jetson 验证单图推理和 500 次 Benchmark |
+| TensorRT FP16 | 已完成 500 次 Jetson Benchmark；精度对比 NOT TESTED |
+| Jetson 摄像头 Demo | 显示与 headless 物理摄像头测试均已验证；实时 GUI 视频流 NOT TESTED |
+| FastAPI 后端 | 已实现；REST/WebSocket 使用伪服务验证，硬件 NOT TESTED |
+| PyQt6 GUI | 已实现；离屏 Qt 测试通过，实时视频流 NOT TESTED |
+| ONNX Runtime CPU 微基准 | 已完成 20 次预热 + 100 次测量 |
+| TensorRT/Jetson FPS 与延迟基准 | NOT TESTED |
 
 ## 3. 系统架构
 
@@ -109,23 +112,25 @@ python scripts/visualize_labels.py
 使用新实验目录名的复现命令：
 
 ```bash
-yolo detect train model=weights/yolo26n.pt data=configs/coco_local.yaml fraction=0.1 epochs=30 patience=10 batch=8 imgsz=640 device=0 workers=0 optimizer=AdamW lr0=0.00005 weight_decay=0.0005 warmup_epochs=1 close_mosaic=5 seed=42 deterministic=True save_period=5 project=runs name=finetune_reproduction
+python -m training.train --model weights/yolo26n.pt --data configs/coco_local.yaml --run-dir runs/finetune_reproduction --fraction 0.1 --epochs 30 --patience 10 --batch 8 --imgsz 640 --device 0 --workers 0 --optimizer AdamW --lr0 0.00005 --weight-decay 0.0005 --warmup-epochs 1 --close-mosaic 5 --seed 42 --save-period 5 --dry-run
 ```
 
-该命令仅用于记录复现方法，本次整理没有执行。完整实验配置和验证命令见 [docs/training.md](docs/training.md)。
+本次只执行了 dry-run，没有启动训练。只有准备开始新实验时才移除 `--dry-run`。封装会拒绝已有实验目录。实验配置和统一 PT/ONNX 评估命令见 [docs/training.md](docs/training.md)。
 
 ![微调训练曲线](assets/results/exp03_coco_finetune_training_curves.png)
 
 ## 7. 模型评估
 
-| 模型 | 验证数据 | mAP50 | mAP50-95 | AP75 | 结果来源 |
+已使用 `training/evaluate.py` 在 COCO val2017、640 输入和 Ultralytics 8.4.231 下完成四项评估：
+
+| 模型 | 批次/设备 | mAP50 | mAP50-95 | AP75 | 报告 |
 |---|---|---:|---:|---:|---|
-| 官方 YOLO26n 基线 | 用户记录：COCO val2017 | 0.569 | 0.408 | 0.443 | 用户记录与 `runs/exp00_baseline/` 产物 |
-| COCO 微调，最佳第 1 轮 | COCO val2017 | 0.55832 | 0.39825 | 0.433* | `runs/exp03_coco_finetune-2/results.csv`；*AP75 来自用户记录 |
+| Baseline PT | 8 / RTX 4060 | 0.568576 | 0.408037 | 0.443122 | `runs/unified_evaluation/baseline_pt_complete.json` |
+| Fine-tuned PT | 8 / RTX 4060 | 0.558596 | 0.398544 | 0.433197 | `runs/unified_evaluation/finetune_pt_complete.json` |
+| Baseline ONNX | 1 / CPU | 0.558169 | 0.402782 | 0.436473 | `runs/unified_evaluation/baseline_onnx.json` |
+| Fine-tuned ONNX | 1 / CPU | 0.546313 | 0.389176 | 0.421563 | `runs/unified_evaluation/finetune_onnx.json` |
 
-基线历史记录还包括 AP small 0.212、AP medium 0.449、AP large 0.589。mAP50-95 表示 IoU 从 0.50 到 0.95、步长 0.05 的平均 AP；mAP50 使用 IoU 0.50。
-
-微调模型的 mAP50-95 下降约 0.010，mAP50 也下降，**不能宣传为微调提升了性能**。基线目录未保存原始评估参数，后续仍需在完全一致配置下重新生成完整摘要。
+Fine-tuned PT 相比 baseline PT 的 mAP50-95 下降 0.00949，mAP50 下降 0.00998，**微调没有带来精度提升**。Baseline ONNX 的 mAP50-95 比对应 PT 低 0.00525，fine-tuned ONNX 比对应 PT 低 0.00937。后端差异需要进一步分析，不能只用导出参数解释。面积 AP、来源和分析见 [docs/UNIFIED_EVALUATION.md](docs/UNIFIED_EVALUATION.md)。
 
 ## 8. ONNX 导出
 
@@ -139,7 +144,14 @@ yolo detect train model=weights/yolo26n.pt data=configs/coco_local.yaml fraction
 | 输出列 | `x1, y1, x2, y2, confidence, class_id` |
 | 端到端输出头 | `end2end=True` |
 
-为避免覆盖已验证模型，应先把候选 PT 复制到 `export/artifacts` 再导出。安全 PowerShell 流程和验证命令见 [docs/export.md](docs/export.md)。
+使用安全封装将 PT 副本导出到新路径，已有 ONNX 和清单文件会被拒绝：
+
+```bash
+python -m export.export_onnx --model weights/yolo26n.pt --output runs/exports/candidate.onnx --imgsz 640 --batch 1 --opset 17 --dry-run
+python -m export.export_onnx --model weights/yolo26n.pt --output runs/exports/candidate.onnx --imgsz 640 --batch 1 --opset 17
+```
+
+真实安全导出和拒绝覆盖测试均已通过，验证细节见 [docs/export.md](docs/export.md)。
 
 ## 9. ONNX 推理
 
@@ -164,27 +176,59 @@ python -m unittest discover -s tests -v
 
 ## 10. TensorRT 部署
 
-**Planned / NOT TESTED。** 当前没有 Engine 或 TensorRT 检测器。计划先在 Jetson 上从固定形状 ONNX 构建 FP32 和 FP16 Engine，验证输入输出与精度后再测试性能。CUDA 和 TensorRT 使用 JetPack 系统组件，不写成普通 pip 依赖。
+**本地代码已实现；Jetson 执行 NOT TESTED。** `export/build_engine.py` 使用 `--noTF32` 构建 FP32、使用 `--fp16` 构建 FP16，并拒绝已有 Engine。`inference/tensorrt_detector.py` 实现固定形状 FP32/FP16 IO、CUDA 拷贝、异步执行、后处理、计时和资源释放。单元测试使用伪 TensorRT/CUDA 后端，不代表硬件验证。
 
-拟使用的 `trtexec` 命令见 [docs/deployment.md](docs/deployment.md)。
+```bash
+python -m export.build_engine --onnx deployment/models/yolo26n_coco_finetune.onnx --output deployment/engines/yolo26n_fp32.engine
+python -m export.build_engine --onnx deployment/models/yolo26n_coco_finetune.onnx --output deployment/engines/yolo26n_fp16.engine --fp16
+```
+
+上述命令应在 Jetson 执行。CUDA 和 TensorRT 使用 JetPack 系统组件，详见 [docs/deployment.md](docs/deployment.md)。
 
 ## 11. Jetson 部署
 
-**Planned / NOT TESTED。** 模型传输、设备端 Engine 构建、摄像头采集和实时检测均未验证。PT、ONNX、TensorRT Engine 不进入 Git，应在许可审查后通过独立发布或安全传输分发，并附 SHA256。
+**摄像头 Demo 已实现；物理硬件 NOT TESTED。** `deployment/jetson/camera_demo.py` 提供最新帧采集、丢帧统计、检测绘制、端到端 FPS、无界面模式及资源清理。
+
+```bash
+python -m deployment.jetson.camera_demo --engine deployment/engines/yolo26n_fp32.engine --classes configs/coco_local.yaml --source 0 --max-frames 1000 --output runs/camera/fp32_summary.json
+```
+
+PT、ONNX、TensorRT Engine 不进入 Git，应在许可审查后通过独立发布或安全传输分发，并附 SHA256。完整 Jetson 操作步骤见 [docs/JETSON_WORKFLOW.md](docs/JETSON_WORKFLOW.md)，拟发布模型见 [docs/MODEL_RELEASE.md](docs/MODEL_RELEASE.md)。
 
 ## 12. FastAPI 后端
 
-**Planned。** 计划提供健康状态、运行状态、启停、运行配置和检测结果流接口，并使用单一采集/推理工作线程及最新帧队列控制延迟。当前没有可运行的 `backend` 应用。
+**已实现；硬件视频流 NOT TESTED。** 服务提供 `GET /health`、`GET /api/status`、`POST /api/start`、`POST /api/stop`、`PATCH /api/config` 和 `WS /ws/detections`。REST、WebSocket JPEG 视频帧及真实 Uvicorn 健康/状态请求已使用伪检测器和摄像头验证。
+
+```bash
+python -m pip install -r requirements/app.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+启动接口需要 Jetson Engine 和摄像头。仅在受控网络中配置访问控制后使用 `--host 0.0.0.0`。
 
 ## 13. PyQt6 GUI
 
-**Planned。** 计划显示视频、检测框、类别、置信度、FPS 和耗时，网络与解码工作在 GUI 线程之外执行。当前没有可运行的 `frontend` 应用。
+**已实现；实时视频流 NOT TESTED。** PyQt6 客户端显示 JPEG 视频帧、检测数量、帧 ID 和耗时，提供服务启停控制及 WebSocket 工作线程。
+
+```bash
+python -m pip install -r requirements/app.txt
+python -m frontend.main
+```
+
+窗口与服务控制调用已通过离屏 Qt 测试。独立验证环境中 Qt 仅报告缺少字体目录警告。
 
 ## 14. 性能基准
 
-目前没有受控 FPS、延迟、加速比、内存、温度或功耗结果。单图冒烟测试耗时不作为正式基准。
+已在 `assets/demo/bus.jpg` 上完成 ONNX Runtime CPU 重复单图基准，包含 20 次预热和 100 次测量：
 
-后续将分别记录预处理、推理、后处理、设备传输、编码和显示耗时，并包含预热、重复测量、P50/P95 延迟及端到端 FPS。详见 [docs/benchmark.md](docs/benchmark.md)。
+| 模型 | 平均总耗时 ms | P95 ms | 吞吐 FPS |
+|---|---:|---:|---:|
+| Baseline ONNX | 18.720 | 21.087 | 53.42 |
+| Fine-tuned ONNX | 19.313 | 22.217 | 51.78 |
+| Jetson TensorRT FP32 | 35.808 | 38.081 | 27.93 |
+| Jetson TensorRT FP16 | 22.470 | 23.334 | 44.50 |
+
+这些是各平台重复单图微基准结果，不代表摄像头 FPS。相同配置下，Jetson FP16 相比 FP32 约加速 1.59×。物理摄像头测试已处理 1,000 帧、无丢帧，启用 OpenCV 显示时端到端为 5.005 FPS。Headless 模式实测 391 帧、4.980 FPS，当前主要受采集帧率限制。FP16 精度、FastAPI/PyQt6 实时视频流、内存、温度和功耗仍为 NOT TESTED。命令和原始报告路径见 [docs/benchmark.md](docs/benchmark.md)。
 
 ## 15. 项目结构
 
@@ -193,25 +237,40 @@ YOLO26-EdgeVision/
 ├── assets/
 │   ├── demo/                 # 示例输入图片
 │   └── results/              # 精选推理与实验图片
-├── backend/                  # 规划中的 FastAPI 服务
-├── benchmarks/               # 规划中的性能测试工具
+├── backend/
+│   ├── main.py               # FastAPI REST 与 WebSocket 应用
+│   └── services/detection_service.py
+├── benchmarks/               # ONNX/TensorRT 微基准
 ├── configs/coco_local.yaml
 ├── datasets/                 # 仅本地保留，Git 忽略
-├── deployment/models/        # 仅本地保留，模型被 Git 忽略
+├── deployment/
+│   ├── jetson/camera_demo.py
+│   └── models/               # 仅本地保留，模型被 Git 忽略
 ├── docs/                     # 审查与技术文档
-├── export/                   # 规划中的导出工具及本地工作产物
-├── frontend/                 # 规划中的 PyQt6 客户端
-├── inference/onnx_detector.py
+├── export/
+│   ├── export_onnx.py        # 安全 ONNX 导出
+│   └── build_engine.py       # FP32/FP16 TensorRT 构建封装
+├── frontend/
+│   ├── main.py               # PyQt6 客户端
+│   └── protocol.py
+├── inference/
+│   ├── base_detector.py
+│   ├── onnx_detector.py
+│   ├── tensorrt_detector.py
+│   ├── preprocess.py
+│   └── postprocess.py
 ├── requirements/
+│   ├── app.txt
+│   ├── ci.txt
 │   ├── windows.txt
 │   └── jetson.txt
 ├── runs/                     # 仅本地保留，实验产物被 Git 忽略
 ├── scripts/visualize_labels.py
-├── tests/
-│   ├── test_onnx.py
-│   ├── test_postprocess.py
-│   └── test_preprocess.py
-├── training/dataset_check.py
+├── tests/                    # 单元与集成测试
+├── training/
+│   ├── dataset_check.py
+│   ├── evaluate.py
+│   └── train.py
 ├── weights/                  # 仅本地保留，Git 忽略
 ├── .env.example
 ├── .gitattributes
@@ -248,25 +307,23 @@ Jetson 端应在设备上审查 [docs/deployment.md](docs/deployment.md) 和 `re
 
 ## 18. 后续路线
 
-1. 在完整配置下复现基线和微调评估，补充逐类别摘要。
-2. 添加安全、可复现且不会覆盖原模型的训练/导出命令封装。
-3. 在 Jetson 构建并验证 TensorRT FP32，再评估 FP16。
-4. 实现受控 ONNX/TensorRT 精度和延迟基准。
-5. 实现 Jetson 摄像头采集和统一检测器接口。
-6. 添加 FastAPI 视频流服务，再实现 PyQt6 桌面客户端。
-7. 完成断连、重连、长时间稳定性和端到端摄像头测试。
-8. 在许可审查后发布带哈希和来源信息的模型 Release。
+1. 分析实测 PT/ONNX 指标差异，并在后续评估中保留面积 AP 摘要。
+2. 在 Jetson 构建并验证 TensorRT FP32，再评估 FP16 精度和性能。
+3. 完成物理摄像头、断连重连和长时间稳定性测试。
+4. 使用真实 Jetson 视频流验证 FastAPI/PyQt6，并记录端到端 FPS。
+5. 保持轻量 CI 和干净克隆应用测试通过；工作流推送前 GitHub Actions 执行状态为 NOT TESTED。
+6. 在许可审查后发布带哈希和来源信息的模型 Release。
 
 ## 19. 许可证
 
 仓库源代码采用 [MIT License](LICENSE)。
 
-第三方框架和模型文件保留各自许可证。当前 Ultralytics 包与 ONNX 元数据标识 **AGPL-3.0** 条款，分发模型或组合应用时应审查相应义务；规划中的 PyQt6 GUI 在分发前也需审查许可。数据集和示例图片的再分发遵循各自来源与许可。
+第三方框架和模型文件保留各自许可证。当前 Ultralytics 包与 ONNX 元数据标识 **AGPL-3.0** 条款，分发模型或组合应用时应审查相应义务；PyQt6 GUI 在分发前也需审查许可。数据集和示例图片的再分发遵循各自来源与许可。
 
 ## 20. 致谢
 
 - [Ultralytics](https://github.com/ultralytics/ultralytics)：YOLO26 工具和预训练权重。
 - [COCO](https://cocodataset.org/)：目标检测数据集。
 - [ONNX](https://onnx.ai/) 与 [ONNX Runtime](https://onnxruntime.ai/)：可移植模型执行。
-- [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) 与 Jetson：规划中的边缘运行环境。
-- [FastAPI](https://fastapi.tiangolo.com/) 与 [PyQt](https://www.riverbankcomputing.com/software/pyqt/)：规划中的服务和桌面客户端。
+- [NVIDIA TensorRT](https://developer.nvidia.com/tensorrt) 与 Jetson：边缘运行环境。
+- [FastAPI](https://fastapi.tiangolo.com/) 与 [PyQt](https://www.riverbankcomputing.com/software/pyqt/)：服务和桌面客户端。

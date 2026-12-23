@@ -14,8 +14,11 @@
 - [x] 当前源码和数据配置未检出硬编码本地绝对路径；历史 `runs/**/args.yaml` 原样保留且被忽略。
 - [x] 源码、配置和文档扫描未发现真实密钥；匹配文本仅为“non-secret”等说明。
 - [x] README、README_CN、MIT LICENSE、Windows/Jetson 依赖说明已添加。
-- [x] 6 项单元/ONNX 集成测试通过，两个真实 CLI 推理通过。
+- [x] 主环境 50 项测试结果为 `OK (skipped=4)`；独立应用环境 8 项 FastAPI/WebSocket/前端/GUI 测试全部通过，两个真实 CLI 推理结果保持一致。
 - [x] 本地 Markdown 相对链接检查通过。
+- [x] 完整 COCO val2017 的 baseline/fine-tuned PT 与 ONNX 评估已完成，面积 AP 和逐类别结果见 `docs/UNIFIED_EVALUATION.md`。
+- [x] 轻量 CI 依赖在独立环境实际安装，53 项测试结果为 `OK (skipped=4)`；GitHub Actions 远程执行仍待推送后验证。
+- [x] Jetson 实机命令手册和模型 Release 材料已准备，未声称实机执行。
 - [x] 本次测试生成的临时结果图已清理。
 - [x] 未执行 `git push`、远程仓库创建或远程分支修改。
 
@@ -54,7 +57,7 @@ git ls-files
 - 模型来源、训练数据、关键配置、ONNX IO、评估结果及证据目录说明。
 - Ultralytics/模型许可说明和项目 MIT 许可的边界。
 
-当前微调模型精度低于官方基线，Release 应将其标为实验模型，不作为推荐精度基线。
+当前微调模型精度低于官方基线，Release 应将其标为实验模型，不作为推荐精度基线。具体资产、哈希和发布步骤见 [MODEL_RELEASE.md](MODEL_RELEASE.md)。Jetson 实机操作见 [JETSON_WORKFLOW.md](JETSON_WORKFLOW.md)。
 
 ## 验证边界
 
@@ -63,5 +66,5 @@ git ls-files
 - Jetson AGX Orin 实机部署。
 - TensorRT FP32/FP16 Engine 构建、推理和精度对比。
 - 摄像头实时视频采集与端到端 FPS。
-- FastAPI 和 PyQt6，因为对应应用尚未实现。
-- 正式延迟、吞吐量、内存、功耗和稳定性基准。
+- FastAPI/PyQt6 与真实 Jetson 视频流的联机运行；本地 REST/WebSocket 和离屏 GUI 已测试。
+- TensorRT 延迟、摄像头 FPS、内存、功耗和长时间稳定性基准；ONNX CPU 单图微基准已完成。

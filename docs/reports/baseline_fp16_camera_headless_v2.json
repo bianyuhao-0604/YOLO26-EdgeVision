@@ -1,0 +1,15 @@
+{
+  "frames": 391,
+  "elapsed_seconds": 78.51187400898198,
+  "end_to_end_fps": 4.980138417728616,
+  "captured_frames": 391,
+  "dropped_frames": 0,
+  "last_frame_id": 391,
+  "last_timing": {
+    "preprocess_ms": 16.25780697213486,
+    "inference_ms": 11.03744504507631,
+    "postprocess_ms": 0.853643985465169,
+    "total_ms": 28.148896002676338
+  },
+  "camera_status": "EXECUTED"
+}

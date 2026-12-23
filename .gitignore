@@ -52,3 +52,5 @@ Thumbs.db
 # Camera recordings
 recordings/
 videos/
+
+.venv-app/

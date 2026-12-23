@@ -16,6 +16,19 @@ Both deployment ONNX files were exported with Ultralytics 8.4.231 and pass `onnx
 
 The output is already in end-to-end detection form. The Python postprocessor does not apply another NMS operation.
 
+## Safe export wrapper
+
+Use the module entry point so repository imports resolve correctly:
+
+```bash
+python -m export.export_onnx --model weights/yolo26n.pt --output runs/exports/candidate.onnx --imgsz 640 --batch 1 --opset 17 --dry-run
+python -m export.export_onnx --model weights/yolo26n.pt --output runs/exports/candidate.onnx --imgsz 640 --batch 1 --opset 17
+```
+
+The wrapper copies the source PT into a temporary directory, exports there, and creates the destination with exclusive-create semantics. Existing ONNX or manifest files are rejected. The manifest records source/output SHA256, export configuration and environment.
+
+A real wrapper export was verified at `runs/verification/export/baseline_verification.onnx`. The source PT hash remained unchanged, ONNX checker passed, output remained `[1,1000,6]` float32 with five detections on `assets/demo/bus.jpg`, and a repeated export was rejected without changing the destination hash. This new verification artifact is local and ignored by Git.
+
 ## Safe export workflow
 
 Ultralytics writes the ONNX next to the source PT. Copy the PT to a new ignored working directory before exporting so the verified deployment models cannot be overwritten. PowerShell example:

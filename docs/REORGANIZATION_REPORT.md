@@ -232,3 +232,12 @@ python -m unittest discover -s tests -v
 ## 结论
 
 项目已完成增量工程化整理，具备 GitHub 公开发布候选状态。源码、文档、测试和精选图片可以进入人工暂存审查；数据、模型和实验大文件已被有效排除。所有原始实验资产仍在本地，未执行任何远程操作。
+
+## 后续开发补充
+
+在首次发布之后，项目已实现统一 PT/ONNX 评估、安全训练/ONNX 导出、TensorRT FP32/FP16 构建与推理代码、ONNX CPU Benchmark、Jetson 摄像头 Demo、FastAPI 和 PyQt6。当前验证状态如下：
+
+- 主环境 50 项测试 `OK (skipped=4)`，独立应用环境 8 项测试全部通过。
+- COCO128 PT/ONNX 冒烟评估、真实安全 ONNX 导出、ONNX CPU 微基准、FastAPI REST/WebSocket 和离屏 GUI 已验证。
+- 完整 COCO val2017 统一评估、实际训练、Jetson/TensorRT 执行、物理摄像头、实时服务/GUI 联机及硬件性能仍为 NOT TESTED。
+- 最新结果和限制以 `README.md`、`docs/development_log.md`、`docs/architecture.md`、`docs/deployment.md` 和 `docs/benchmark.md` 为准；本报告前半部分保留初次整理时的历史状态。

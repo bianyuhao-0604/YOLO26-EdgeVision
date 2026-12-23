@@ -29,6 +29,19 @@ The baseline record additionally reports AP75 0.443, AP small 0.212, AP medium 0
 
 COCO128 smoke results are not comparable with full COCO validation. The baseline directory lacks its original evaluation arguments, so even the EXP-00/EXP-03 comparison should be read with that provenance limitation.
 
+## Full COCO unified evaluation
+
+The new wrapper has completed baseline/fine-tuned PT and ONNX evaluation on all 5,000 COCO val2017 images:
+
+| Model | Batch/device | mAP50 | mAP50-95 | AP75 | Report |
+|---|---|---:|---:|---:|---|
+| Baseline PT | 8 / RTX 4060 | 0.568576 | 0.408037 | 0.443122 | `runs/unified_evaluation/baseline_pt_complete.json` |
+| Fine-tuned PT | 8 / RTX 4060 | 0.558596 | 0.398544 | 0.433197 | `runs/unified_evaluation/finetune_pt_complete.json` |
+| Baseline ONNX | 1 / CPU | 0.558169 | 0.402782 | 0.436473 | `runs/unified_evaluation/baseline_onnx.json` |
+| Fine-tuned ONNX | 1 / CPU | 0.546313 | 0.389176 | 0.421563 | `runs/unified_evaluation/finetune_onnx.json` |
+
+Fine-tuned PT decreases mAP50-95 by 0.00949 and mAP50 by 0.00998 relative to baseline PT. Baseline ONNX is 0.00525 below baseline PT in mAP50-95; fine-tuned ONNX is 0.00937 below fine-tuned PT. Detailed area AP and limitations are in `docs/UNIFIED_EVALUATION.md`.
+
 ## Fine-tuning outcome
 
 The current fine-tuning experiment did **not** improve overall accuracy:
@@ -41,6 +54,26 @@ Possible topics for a controlled follow-up are the 10% training subset, learning
 
 `runs/exp03_coco_finetune/` contains only `args.yaml` and is not counted as a completed result.
 
+## Unified evaluation wrapper
+
+`training/evaluate.py` uses the same Ultralytics `val` contract for PT and ONNX. It writes a new JSON report and a new artifact directory, and refuses to overwrite either one. Current fixed-shape ONNX models require `--batch 1`.
+
+```bash
+python -m training.evaluate --model weights/yolo26n.pt --data configs/coco_local.yaml --output runs/evaluations/baseline_pt.json --device 0 --batch 8
+python -m training.evaluate --model deployment/models/yolo26n_baseline.onnx --data configs/coco_local.yaml --output runs/evaluations/baseline_onnx.json --device cpu --batch 1
+python -m training.evaluate --model runs/finetune_reproduction/weights/best.pt --data configs/coco_local.yaml --output runs/evaluations/finetune_pt.json --device 0 --batch 8
+python -m training.evaluate --model deployment/models/yolo26n_coco_finetune.onnx --data configs/coco_local.yaml --output runs/evaluations/finetune_onnx.json --device cpu --batch 1
+```
+
+Full COCO val2017 evaluation through the new wrapper is **NOT TESTED** in this development stage. The wrapper was executed on local COCO128 without downloading data:
+
+| Model | Batch/device | mAP50 | mAP50-95 | Report |
+|---|---|---:|---:|---|
+| Baseline PT | 8 / RTX 4060 | 0.653967 | 0.488945 | `runs/verification/evaluation/baseline_pt_coco128_v2.json` |
+| Baseline ONNX | 1 / CPU | 0.640725 | 0.477408 | `runs/verification/evaluation/baseline_onnx_coco128_v2.json` |
+
+These are COCO128 smoke results with different execution backends and batch settings. They are not full COCO results and do not establish a general PT/ONNX accuracy difference. Reports include model SHA256, environment, evaluation arguments and per-class mAP50-95. AP small/medium/large remain `not_reported` by this wrapper.
+
 ## Reproduction commands
 
 The following commands document the existing Ultralytics workflow. They were **not executed** during repository reorganization. Use a new experiment name for each run and never point export or training output at an artifact that must be preserved.
@@ -51,11 +84,14 @@ Baseline validation:
 yolo detect val model=weights/yolo26n.pt data=configs/coco_local.yaml imgsz=640 batch=8 device=0 project=runs name=baseline_reproduction
 ```
 
-Fine-tuning configuration corresponding to EXP-03:
+Fine-tuning configuration corresponding to EXP-03, using the safe wrapper:
 
 ```bash
-yolo detect train model=weights/yolo26n.pt data=configs/coco_local.yaml fraction=0.1 epochs=30 patience=10 batch=8 imgsz=640 device=0 workers=0 optimizer=AdamW lr0=0.00005 weight_decay=0.0005 warmup_epochs=1 close_mosaic=5 seed=42 deterministic=True save_period=5 project=runs name=finetune_reproduction
+python -m training.train --model weights/yolo26n.pt --data configs/coco_local.yaml --run-dir runs/finetune_reproduction --fraction 0.1 --epochs 30 --patience 10 --batch 8 --imgsz 640 --device 0 --workers 0 --optimizer AdamW --lr0 0.00005 --weight-decay 0.0005 --warmup-epochs 1 --close-mosaic 5 --seed 42 --save-period 5 --dry-run
+python -m training.train --model weights/yolo26n.pt --data configs/coco_local.yaml --run-dir runs/finetune_reproduction --fraction 0.1 --epochs 30 --patience 10 --batch 8 --imgsz 640 --device 0 --workers 0 --optimizer AdamW --lr0 0.00005 --weight-decay 0.0005 --warmup-epochs 1 --close-mosaic 5 --seed 42 --save-period 5
 ```
+
+Only the dry-run was executed during development; no training was started. The wrapper rejects an existing run directory and writes a provenance manifest after training.
 
 Candidate evaluation:
 

@@ -8,3 +8,4 @@
 
 numpy
 onnxruntime
+cuda-python==12.6.*
