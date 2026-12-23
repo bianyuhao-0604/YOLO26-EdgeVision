@@ -125,3 +125,12 @@
 - Headless 与显示模式 5.005 FPS 基本一致，当前瓶颈在采集帧率而非窗口显示。检测器单图吞吐高于实际相机输入。
 - 最后一帧预处理/推理/后处理/总耗时为 16.258/11.037/0.854/28.149 ms，单帧值不作为平均性能。
 - FastAPI/PyQt6 实时视频流、FP16 精度对比和长时间稳定性仍为 NOT TESTED。
+
+## 2026-12-23 — 发布一致性与稳定性工具完善
+
+- 修正中英文 README 中仍把 Jetson、TensorRT、摄像头和 Benchmark 写成 Planned/NOT TESTED 的过期描述，添加 GitHub Actions 徽章，并将 FastAPI/PyQt6 标为可选远程接口。
+- 新增 `requirements/backend.txt` 和 `requirements/frontend.txt`，`requirements/app.txt` 作为组合入口；Jetson 后端与 Windows 桌面依赖分开安装。
+- 新增 `benchmarks/compare_detections.py`，在相同图片上比较两个 TensorRT Engine 的 IoU、类别、置信度、漏检和新增框。该报告是一致性证据，不冒充 COCO mAP；5 项测试通过。
+- 摄像头 Demo 新增 `--width`、`--height`、`--fps`、`--max-read-failures` 和 `--duration`，支持临时读取失败重试、累计失败计数、停止原因和定时稳定性运行；5 项摄像头测试通过。
+- 新增 `docs/STABILITY.md` 和 `docs/DEMO.md`，提供 FP32/FP16 一致性、相机能力检查、2 小时稳定性、tegrastats 和真实演示素材采集步骤。
+- FP16 标注数据精度、长稳测试和真实演示视频仍需在 Jetson 上执行并采集，保持 NOT TESTED；未生成虚假演示或指标。

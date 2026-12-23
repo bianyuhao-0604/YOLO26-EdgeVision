@@ -1,0 +1,5 @@
+# Optional FastAPI backend for Windows or Jetson.
+fastapi>=0.162.5,<1
+uvicorn>=0.54,<1
+websockets
+httpx2>=2.18.1,<3

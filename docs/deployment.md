@@ -52,15 +52,19 @@ The fixed-shape ONNX should be used for the first implementation. Record TensorR
 python -m deployment.jetson.camera_demo --engine deployment/engines/yolo26n_fp32.engine --classes configs/coco_local.yaml --source 0 --max-frames 1000 --output runs/camera/fp32_summary.json
 ```
 
-Add `--headless` on a device without display output. Use a new summary path for every run. The summary explicitly reports zero frames as `NOT TESTED`; fake-camera test FPS is never included in project benchmarks.
+Add `--headless` on a device without display output. Use `--width`, `--height`, and `--fps` to request a supported capture mode, `--max-read-failures` to tolerate temporary failures, and `--duration` for timed stability runs. See [STABILITY.md](STABILITY.md) for FP32/FP16 consistency and two-hour test commands. Use a new summary path for every run.
 
 ## FastAPI and PyQt6
 
-Install the optional application dependencies in an isolated environment:
+Install the optional remote components separately:
 
 ```bash
-python -m pip install -r requirements/app.txt
+# Jetson backend
+python -m pip install -r requirements/backend.txt
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+
+# Windows desktop client
+python -m pip install -r requirements/frontend.txt -r requirements/ci.txt
 python -m frontend.main
 ```
 
@@ -70,7 +74,6 @@ REST, WebSocket, fake-service, frontend-protocol, worker, and offscreen GUI test
 
 Remaining hardware work:
 
-1. Load and validate one FP32 engine on Jetson.
-2. Compare FP32 and FP16 accuracy and latency under controlled conditions.
-3. Run the physical-camera demo and record real end-to-end results.
-4. Validate FastAPI/PyQt6 against the real Jetson stream, including reconnect and long-running behavior.
+1. Measure FP32/FP16 detection consistency on fixed images and FP16 accuracy on labeled data.
+2. Tune physical-camera capture settings and run reconnect/long-running stability checks.
+3. Optionally validate FastAPI/PyQt6 against the real Jetson stream; it is not required for local deployment.

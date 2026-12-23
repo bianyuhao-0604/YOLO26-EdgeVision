@@ -1,0 +1,3 @@
+# Optional PyQt6 desktop client. Also install requirements/ci.txt for image/ONNX helpers.
+PyQt6==6.12.2
+websocket-client==1.9.2

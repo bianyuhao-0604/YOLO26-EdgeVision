@@ -2,11 +2,13 @@
 
 [中文文档](README_CN.md)
 
-A traceable YOLO26n computer vision project covering COCO training records, ONNX export, ONNX Runtime inference, and a planned NVIDIA Jetson edge-deployment pipeline.
+A traceable YOLO26n computer vision project covering COCO evaluation, ONNX Runtime inference, and validated TensorRT FP32/FP16 deployment on NVIDIA Jetson AGX Orin.
+
+[![Tests](https://github.com/bianyuhao-0604/YOLO26-EdgeVision/actions/workflows/tests.yml/badge.svg)](https://github.com/bianyuhao-0604/YOLO26-EdgeVision/actions/workflows/tests.yml)
 
 ## 1. Project Introduction
 
-YOLO26-EdgeVision documents the path from an official YOLO26n detector to a fine-tuned COCO 2017 model and a standalone ONNX Runtime application. The repository preserves experiment evidence and separates implemented functionality from the planned TensorRT, FastAPI, PyQt6, and camera-streaming work.
+YOLO26-EdgeVision documents the path from an official YOLO26n detector to ONNX Runtime inference and a validated Jetson TensorRT camera deployment. FastAPI and PyQt6 remain optional remote-interface components. Experiment evidence and measured results are preserved throughout.
 
 The current fine-tuning experiment reduced rather than improved overall COCO accuracy. This result is reported explicitly and used as the basis for future controlled experiments.
 
@@ -33,7 +35,7 @@ The current fine-tuning experiment reduced rather than improved overall COCO acc
 | FastAPI backend | Implemented; REST/WebSocket tested with fake service, hardware NOT TESTED |
 | PyQt6 GUI | Implemented; offscreen Qt tested, live stream NOT TESTED |
 | ONNX Runtime CPU microbenchmark | Completed with 20 warm-up + 100 measured iterations |
-| TensorRT/Jetson FPS and latency benchmark | NOT TESTED |
+| TensorRT/Jetson single-image FPS and latency benchmark | FP32 and FP16 completed on Jetson |
 
 ## 3. System Architecture
 
@@ -49,13 +51,14 @@ flowchart LR
     F --> G[Detections and annotated images]
 ```
 
-### Planned edge system
+### Local Jetson deployment
 
 ```mermaid
 flowchart LR
-    A[Jetson camera] --> B[Capture and TensorRT worker]
-    B --> C[FastAPI service]
-    C --> D[PyQt6 desktop client]
+    A[Jetson camera] --> B[Capture worker]
+    B --> C[TensorRT FP32/FP16]
+    C --> D[OpenCV display or headless summary]
+    D -. Optional remote interface .-> E[FastAPI and PyQt6]
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the inference contract and module boundaries.
@@ -78,7 +81,7 @@ The verified Windows project environment is:
 | OpenCV | 5.1.0.95 |
 | NumPy | 2.4.6 |
 
-Target Jetson environment reported by the project owner: AGX Orin Developer Kit, JetPack 6.2.1, Jetson Linux R36.4.7, Python 3.10.12, CUDA 12.6, TensorRT 10.3.0. **Jetson versions and execution were not tested from this workstation.**
+Validated Jetson environment: AGX Orin Developer Kit, JetPack 6.2.1, Jetson Linux R36.4.7, Python 3.10.12, CUDA 12.6, TensorRT 10.3.0, and cuda-python 12.6.x. FP32/FP16 inference and physical-camera execution were verified by the project owner.
 
 ## 5. Dataset
 
@@ -176,7 +179,7 @@ The ONNX tests skip cleanly when local model files are unavailable.
 
 ## 10. TensorRT Deployment
 
-**Implemented locally; Jetson execution NOT TESTED.** `export/build_engine.py` builds FP32 with `--noTF32` and FP16 with `--fp16`, refusing existing engine files. `inference/tensorrt_detector.py` implements fixed-shape FP32/FP16 IO, CUDA copies, asynchronous execution, postprocessing, timing, and resource cleanup. Unit tests use fake TensorRT/CUDA backends and do not claim hardware validation.
+**Validated on Jetson for FP32/FP16 inference and benchmark; FP16 accuracy comparison is still pending.** `export/build_engine.py` builds FP32 with `--noTF32` and FP16 with `--fp16`, refusing existing engine files. `inference/tensorrt_detector.py` implements fixed-shape FP32/FP16 IO, CUDA copies, asynchronous execution, postprocessing, timing, and resource cleanup.
 
 ```bash
 python -m export.build_engine --onnx deployment/models/yolo26n_coco_finetune.onnx --output deployment/engines/yolo26n_fp32.engine
@@ -187,20 +190,20 @@ Run these commands on Jetson. CUDA and TensorRT remain JetPack system components
 
 ## 11. Jetson Deployment
 
-**Camera demo implemented; physical hardware NOT TESTED.** `deployment/jetson/camera_demo.py` provides latest-frame capture, dropped-frame counts, detection drawing, end-to-end FPS, headless mode, and cleanup.
+**Validated with physical-camera display and headless runs.** `deployment/jetson/camera_demo.py` provides latest-frame capture, dropped-frame counts, detection drawing, end-to-end FPS, headless mode, and cleanup. Remote GUI streaming is optional and not required for local deployment.
 
 ```bash
 python -m deployment.jetson.camera_demo --engine deployment/engines/yolo26n_fp32.engine --classes configs/coco_local.yaml --source 0 --max-frames 1000 --output runs/camera/fp32_summary.json
 ```
 
-PT, ONNX, and TensorRT engines are excluded from Git and should be distributed separately with SHA256 checksums after license review. Follow [docs/JETSON_WORKFLOW.md](docs/JETSON_WORKFLOW.md) for the complete Jetson procedure and [docs/MODEL_RELEASE.md](docs/MODEL_RELEASE.md) for proposed release assets.
+PT, ONNX, and TensorRT engines are excluded from Git and should be distributed separately with SHA256 checksums after license review. Follow [docs/JETSON_WORKFLOW.md](docs/JETSON_WORKFLOW.md) for the complete Jetson procedure, [docs/STABILITY.md](docs/STABILITY.md) for FP32/FP16 consistency and long-running checks, and [docs/MODEL_RELEASE.md](docs/MODEL_RELEASE.md) for proposed release assets.
 
 ## 12. FastAPI Backend
 
-**Implemented; hardware streaming NOT TESTED.** The service exposes `GET /health`, `GET /api/status`, `POST /api/start`, `POST /api/stop`, `PATCH /api/config`, and `WS /ws/detections`. REST, WebSocket JPEG streaming, and real Uvicorn health/status requests were tested with a fake detector/camera.
+**Optional remote interface; local hardware streaming NOT TESTED.** The service exposes `GET /health`, `GET /api/status`, `POST /api/start`, `POST /api/stop`, `PATCH /api/config`, and `WS /ws/detections`. REST, WebSocket JPEG streaming, and real Uvicorn health/status requests were tested with a fake detector/camera.
 
 ```bash
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/backend.txt
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -211,7 +214,7 @@ The start endpoint expects a Jetson engine and camera. Use `--host 0.0.0.0` only
 **Implemented; live stream NOT TESTED.** The PyQt6 client displays JPEG frames, detection counts, frame IDs, and timing, with service start/stop controls and a WebSocket worker thread.
 
 ```bash
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/frontend.txt -r requirements/ci.txt
 python -m frontend.main
 ```
 
@@ -261,7 +264,9 @@ YOLO26-EdgeVision/
 │   └── postprocess.py
 ├── requirements/
 │   ├── app.txt
+│   ├── backend.txt
 │   ├── ci.txt
+│   ├── frontend.txt
 │   ├── windows.txt
 │   └── jetson.txt
 ├── runs/                     # Local only; ignored experiment evidence
@@ -308,7 +313,7 @@ Dataset-dependent commands additionally require the local COCO directories descr
 ## 18. Roadmap
 
 1. Investigate the measured PT/ONNX metric gap and preserve area-AP summaries in future evaluations.
-2. Build and validate TensorRT FP32 on Jetson, then evaluate FP16 accuracy and performance.
+2. Validate FP16 detection consistency and accuracy against FP32 on fixed images and a labeled evaluation set.
 3. Run physical-camera, disconnect/reconnection, and long-running stability tests.
 4. Validate FastAPI/PyQt6 against the real Jetson stream and record end-to-end FPS.
 5. Keep lightweight CI and clean-clone application tests passing; GitHub Actions execution is NOT TESTED until the workflow is pushed.

@@ -65,7 +65,7 @@ cd ~/YOLO26-EdgeVision
 source .venv-jetson/bin/activate
 python --version
 python -m pip install -r requirements/jetson.txt
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/backend.txt
 python -m pip check
 python - <<'PY'
 import tensorrt as trt
@@ -243,7 +243,7 @@ curl http://127.0.0.1:8000/api/status
 
 ```powershell
 cd D:\YOLO26-EdgeVision
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/frontend.txt -r requirements/ci.txt
 python -m frontend.main
 ```
 

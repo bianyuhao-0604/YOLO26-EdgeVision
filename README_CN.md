@@ -2,11 +2,13 @@
 
 [English README](README.md)
 
-一个强调实验可追溯性的 YOLO26n 计算机视觉项目，涵盖 COCO 训练记录、ONNX 导出、ONNX Runtime 推理，以及规划中的 NVIDIA Jetson 边缘部署链路。
+一个强调实验可追溯性的 YOLO26n 计算机视觉项目，涵盖 COCO 评估、ONNX Runtime 推理，以及已在 NVIDIA Jetson AGX Orin 上验证的 TensorRT FP32/FP16 部署。
+
+[![Tests](https://github.com/bianyuhao-0604/YOLO26-EdgeVision/actions/workflows/tests.yml/badge.svg)](https://github.com/bianyuhao-0604/YOLO26-EdgeVision/actions/workflows/tests.yml)
 
 ## 1. 项目介绍
 
-YOLO26-EdgeVision 记录了从官方 YOLO26n 检测模型、COCO 2017 微调模型到独立 ONNX Runtime 应用的工程流程。仓库保留实验证据，并明确区分已实现功能与规划中的 TensorRT、FastAPI、PyQt6 和摄像头视频流功能。
+YOLO26-EdgeVision 记录了从官方 YOLO26n 检测模型到 ONNX Runtime 推理及 Jetson TensorRT 摄像头部署的完整流程。FastAPI 和 PyQt6 作为可选远程接口组件，项目保留全部实验证据与实测结果。
 
 当前微调实验的整体 COCO 精度有所下降，项目如实公开该结果，并将其作为后续受控实验的起点。
 
@@ -33,7 +35,7 @@ YOLO26-EdgeVision 记录了从官方 YOLO26n 检测模型、COCO 2017 微调模�
 | FastAPI 后端 | 已实现；REST/WebSocket 使用伪服务验证，硬件 NOT TESTED |
 | PyQt6 GUI | 已实现；离屏 Qt 测试通过，实时视频流 NOT TESTED |
 | ONNX Runtime CPU 微基准 | 已完成 20 次预热 + 100 次测量 |
-| TensorRT/Jetson FPS 与延迟基准 | NOT TESTED |
+| TensorRT/Jetson 单图 FPS 与延迟基准 | 已完成 Jetson FP32 和 FP16 实测 |
 
 ## 3. 系统架构
 
@@ -49,13 +51,14 @@ flowchart LR
     F --> G[检测结果与可视化]
 ```
 
-### 规划中的边缘系统
+### Jetson 本地部署
 
 ```mermaid
 flowchart LR
-    A[Jetson 摄像头] --> B[采集与 TensorRT 工作线程]
-    B --> C[FastAPI 服务]
-    C --> D[PyQt6 桌面客户端]
+    A[Jetson 摄像头] --> B[采集工作线程]
+    B --> C[TensorRT FP32/FP16]
+    C --> D[OpenCV 显示或 headless 汇总]
+    D -. 可选远程接口 .-> E[FastAPI 与 PyQt6]
 ```
 
 推理接口约定和模块边界见 [docs/architecture.md](docs/architecture.md)。
@@ -78,7 +81,7 @@ flowchart LR
 | OpenCV | 5.1.0.95 |
 | NumPy | 2.4.6 |
 
-项目所有者提供的 Jetson 目标环境：AGX Orin Developer Kit、JetPack 6.2.1、Jetson Linux R36.4.7、Python 3.10.12、CUDA 12.6、TensorRT 10.3.0。**本工作站无法独立验证 Jetson 版本或运行情况。**
+已验证的 Jetson 环境：AGX Orin Developer Kit、JetPack 6.2.1、Jetson Linux R36.4.7、Python 3.10.12、CUDA 12.6、TensorRT 10.3.0 和 cuda-python 12.6.x。项目所有者已完成 FP32/FP16 推理及物理摄像头验证。
 
 ## 5. 数据集
 
@@ -176,7 +179,7 @@ python -m unittest discover -s tests -v
 
 ## 10. TensorRT 部署
 
-**本地代码已实现；Jetson 执行 NOT TESTED。** `export/build_engine.py` 使用 `--noTF32` 构建 FP32、使用 `--fp16` 构建 FP16，并拒绝已有 Engine。`inference/tensorrt_detector.py` 实现固定形状 FP32/FP16 IO、CUDA 拷贝、异步执行、后处理、计时和资源释放。单元测试使用伪 TensorRT/CUDA 后端，不代表硬件验证。
+**已在 Jetson 验证 FP32/FP16 推理和 Benchmark，FP16 精度对比仍待完成。** `export/build_engine.py` 使用 `--noTF32` 构建 FP32、使用 `--fp16` 构建 FP16，并拒绝已有 Engine。`inference/tensorrt_detector.py` 实现固定形状 FP32/FP16 IO、CUDA 拷贝、异步执行、后处理、计时和资源释放。
 
 ```bash
 python -m export.build_engine --onnx deployment/models/yolo26n_coco_finetune.onnx --output deployment/engines/yolo26n_fp32.engine
@@ -187,20 +190,20 @@ python -m export.build_engine --onnx deployment/models/yolo26n_coco_finetune.onn
 
 ## 11. Jetson 部署
 
-**摄像头 Demo 已实现；物理硬件 NOT TESTED。** `deployment/jetson/camera_demo.py` 提供最新帧采集、丢帧统计、检测绘制、端到端 FPS、无界面模式及资源清理。
+**已通过物理摄像头显示和 headless 实测。** `deployment/jetson/camera_demo.py` 提供最新帧采集、丢帧统计、检测绘制、端到端 FPS、无界面模式及资源清理。远程 GUI 视频流为可选功能，本地部署不依赖它。
 
 ```bash
 python -m deployment.jetson.camera_demo --engine deployment/engines/yolo26n_fp32.engine --classes configs/coco_local.yaml --source 0 --max-frames 1000 --output runs/camera/fp32_summary.json
 ```
 
-PT、ONNX、TensorRT Engine 不进入 Git，应在许可审查后通过独立发布或安全传输分发，并附 SHA256。完整 Jetson 操作步骤见 [docs/JETSON_WORKFLOW.md](docs/JETSON_WORKFLOW.md)，拟发布模型见 [docs/MODEL_RELEASE.md](docs/MODEL_RELEASE.md)。
+PT、ONNX、TensorRT Engine 不进入 Git，应在许可审查后通过独立发布或安全传输分发，并附 SHA256。完整 Jetson 操作步骤见 [docs/JETSON_WORKFLOW.md](docs/JETSON_WORKFLOW.md)，一致性与稳定性检查见 [docs/STABILITY.md](docs/STABILITY.md)，拟发布模型见 [docs/MODEL_RELEASE.md](docs/MODEL_RELEASE.md)。
 
 ## 12. FastAPI 后端
 
-**已实现；硬件视频流 NOT TESTED。** 服务提供 `GET /health`、`GET /api/status`、`POST /api/start`、`POST /api/stop`、`PATCH /api/config` 和 `WS /ws/detections`。REST、WebSocket JPEG 视频帧及真实 Uvicorn 健康/状态请求已使用伪检测器和摄像头验证。
+**可选远程接口；本地硬件视频流 NOT TESTED。** 服务提供 `GET /health`、`GET /api/status`、`POST /api/start`、`POST /api/stop`、`PATCH /api/config` 和 `WS /ws/detections`。REST、WebSocket JPEG 视频帧及真实 Uvicorn 健康/状态请求已使用伪检测器和摄像头验证。
 
 ```bash
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/backend.txt
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -211,7 +214,7 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 **已实现；实时视频流 NOT TESTED。** PyQt6 客户端显示 JPEG 视频帧、检测数量、帧 ID 和耗时，提供服务启停控制及 WebSocket 工作线程。
 
 ```bash
-python -m pip install -r requirements/app.txt
+python -m pip install -r requirements/frontend.txt -r requirements/ci.txt
 python -m frontend.main
 ```
 
@@ -261,7 +264,9 @@ YOLO26-EdgeVision/
 │   └── postprocess.py
 ├── requirements/
 │   ├── app.txt
+│   ├── backend.txt
 │   ├── ci.txt
+│   ├── frontend.txt
 │   ├── windows.txt
 │   └── jetson.txt
 ├── runs/                     # 仅本地保留，实验产物被 Git 忽略
@@ -308,7 +313,7 @@ Jetson 端应在设备上审查 [docs/deployment.md](docs/deployment.md) 和 `re
 ## 18. 后续路线
 
 1. 分析实测 PT/ONNX 指标差异，并在后续评估中保留面积 AP 摘要。
-2. 在 Jetson 构建并验证 TensorRT FP32，再评估 FP16 精度和性能。
+2. 在固定图片和带标注评估集上对比 FP16 与 FP32 的检测一致性和精度。
 3. 完成物理摄像头、断连重连和长时间稳定性测试。
 4. 使用真实 Jetson 视频流验证 FastAPI/PyQt6，并记录端到端 FPS。
 5. 保持轻量 CI 和干净克隆应用测试通过；工作流推送前 GitHub Actions 执行状态为 NOT TESTED。
